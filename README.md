@@ -50,7 +50,26 @@ docker buildx build --platform linux/arm64 \
   --build-arg VERSION=2021.1.11 -t <repo>:<tag> --load .
 ```
 
-Run it with the connection settings only (`SVC_USER`, `SVC_PASS`, `SVC_HOST`). Building for a different architecture than the build host runs under QEMU and can take hours.
+Run it with the connection settings only (`SVC_USER`, `SVC_PASS`, `SVC_HOST`).
+
+### Keeping an image patched
+
+Debian publishes security updates for the base packages between releases of this image. Rebuild the image regularly (for example monthly, and when a scanner reports a fixed Critical) instead of patching a running image:
+
+```bash
+docker buildx build --pull --no-cache-filter final --platform linux/arm64 \
+  --secret id=repo_user,env=REPO_USER --secret id=repo_pass,env=REPO_PASS \
+  --build-arg VERSION=2026.1.0 -t <repo>:<tag>-<date> --load .
+```
+
+`--pull` fetches the current Debian base image, `--no-cache-filter final` re-runs the final stage, whose `apt-get upgrade` installs the published updates; the compiled tools (ImageMagick, Ghostscript, FFmpeg, ...) come from the build cache. Give every rebuild its own tag (immutable registries refuse to overwrite one).
+
+What a scanner reports and what applies:
+
+- The final image contains runtime libraries only, no `-dev` packages, compilers or kernel headers.
+- A finding for a Debian package names the source package; check whether the vulnerable program is installed at all (for example, the libtiff command-line tools such as `tiffcrop` are not).
+- The entrypoint runs as root only to prepare the configuration (ImageMagick policy, ICC profiles, `hosts.xml`); the Service-Client and every tool it starts run as the unprivileged user `corpus` (uid 861).
+- Libraries bundled with the censhare Service-Client (`/opt/corpus/censhare/censhare-Service-Client/lib`) come from censhare and are updated with the Service-Client version. Building for a different architecture than the build host runs under QEMU and can take hours.
 
 Note: If an `iccprofiles` folder exists in the build context, it is copied into the image. On container start its contents are copied to `/opt/corpus/censhare/censhare-Service-Client/config/iccprofile`.
 

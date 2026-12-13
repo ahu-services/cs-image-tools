@@ -26,6 +26,12 @@ described in the [GitHub releases](https://github.com/ahu-services/cs-image-tool
   hundred scanner findings that never apply in a container. Rebuilding also
   picks up the Debian updates published since 1.12.0 (glibc, OpenSSL, D-Bus).
 
+### Documentation
+
+- README: how to rebuild an image for Debian security updates
+  (`--pull --no-cache-filter final`), and how to read scanner findings (runtime
+  libraries only, tools run as `corpus`, censhare's bundled Java libraries).
+
 ## [1.12.0] - unreleased
 
 Without new variables the image runs as before; auto-configuration stays off
