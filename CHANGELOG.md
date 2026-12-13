@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Earlier releases are
 described in the [GitHub releases](https://github.com/ahu-services/cs-image-tools/releases).
 
-## [1.12.1] - unreleased
+## [1.12.1] - 2026-12-13
 
 ### Fixed
 
