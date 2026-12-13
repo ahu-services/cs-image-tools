@@ -111,6 +111,70 @@ def test_imagemagick_installed_and_version():
 
 
 MAGICK = "/usr/local/bin/magick"
+
+
+def test_shared_libraries_resolve():
+    """Every compiled binary and ImageMagick coder module finds its shared libraries.
+
+    A coder module whose library is missing is silently skipped by ImageMagick, so
+    the format looks supported (delegate list) but cannot be read.
+    """
+    missing = []
+    roots = [Path("/usr/local/bin"), Path("/usr/local/lib")]
+    for root in roots:
+        for path in root.rglob("*"):
+            if not path.is_file() or path.is_symlink():
+                continue
+            with open(path, "rb") as fh:
+                if fh.read(4) != b"\x7fELF":
+                    continue
+            out = subprocess.run(
+                ["ldd", str(path)], capture_output=True, text=True
+            ).stdout
+            missing += [
+                f"{path}: {line.split()[0]}"
+                for line in out.splitlines()
+                if "not found" in line
+            ]
+    assert not missing, "unresolved shared libraries:\n" + "\n".join(
+        sorted(set(missing))
+    )
+
+
+@pytest.mark.parametrize(
+    "fmt", ["HEIC", "AVIF", "JP2", "EXR", "JXL", "FPX", "WMF", "DJVU", "ORA"]
+)
+def test_imagemagick_lists_format(fmt):
+    """Formats whose coder is built in must be usable, not only compiled."""
+    result = subprocess.run(
+        [MAGICK, "-list", "format"], capture_output=True, text=True, check=True
+    )
+    names = {
+        line.split()[0].rstrip("*").upper()
+        for line in result.stdout.splitlines()
+        if line.strip()
+    }
+    assert fmt in names, f"ImageMagick does not offer {fmt}"
+
+
+@pytest.mark.parametrize("ext", ["jp2", "heic", "avif"])
+def test_imagemagick_roundtrip(tmp_path, ext):
+    """Write and read back JPEG 2000, HEIC and AVIF (decoder and encoder present)."""
+    out = tmp_path / f"red.{ext}"
+    subprocess.run(
+        [MAGICK, "-size", "64x64", "xc:#ff0000", str(out)],
+        check=True,
+        capture_output=True,
+    )
+    result = subprocess.run(
+        [MAGICK, str(out), "-format", "%w %h", "info:"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == "64 64"
+
+
 SVG_NS = 'xmlns="http://www.w3.org/2000/svg"'
 RED_RECT_SVG = f'<svg {SVG_NS} width="40" height="20"><rect width="40" height="20" fill="#ff0000"/></svg>'
 

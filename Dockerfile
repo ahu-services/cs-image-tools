@@ -198,18 +198,29 @@ COPY --from=uhdr-builder /uhdr-build/ /TOOLS/
 COPY --from=ghostscript-builder /ghostscript-build/ /TOOLS/
 COPY --from=ffmpeg-builder /ffmpeg-build/ /TOOLS/
 COPY --from=pngquant-builder /pngquant-build/ /TOOLS/
+# libfpx is built from source (fpx-builder); ImageMagick's fpx coder needs it at runtime
+COPY --from=fpx-builder /fpx-build/usr/lib/libfpx.so* /TOOLS/usr/lib/
 
 ### Final image
 FROM debian:13.8-slim AS final
 
+# Runtime libraries only. The compiled tools need the shared libraries, not the
+# -dev packages: those pull in headers, libc6-dev and linux-libc-dev (kernel
+# headers, a few hundred scanner findings that never apply in a container).
+# Second line: ImageMagick, FFmpeg, pngquant. Third line: the ImageMagick coders
+# built in im-builder (HEIC/AVIF, JPEG 2000, OpenEXR, ORA, DjVu, WMF, DOT); without
+# them those formats are listed as delegates but cannot be read.
 RUN set -eux; \
     apt-get update; \
     apt-get remove -y wpasupplicant; \
     apt-get upgrade -y; \
     apt-get install -y --no-install-recommends \
-        iproute2 wget pkg-config libimage-exiftool-perl webp liblcms2-dev libxt-dev librsvg2-bin potrace \
-        libopus-dev libdav1d-dev libraqm-dev libfftw3-dev libtool python3 ca-certificates java-common \
-        libvpx-dev libx264-dev libx265-dev fontconfig libjpeg62-turbo libssl-dev xfonts-75dpi xfonts-base rawtherapee; \
+        iproute2 wget libimage-exiftool-perl webp librsvg2-bin potrace python3 ca-certificates java-common \
+        fontconfig libjpeg62-turbo xfonts-75dpi xfonts-base rawtherapee \
+        liblcms2-2 libxt6t64 libopus0 libdav1d7 libraqm0 libfftw3-double3 libltdl7 libvpx9 libx264-164 \
+        libx265-215 libssl3t64 libjxl0.11 libraw23t64 libjbig0 libgomp1 \
+        libheif1 libheif-plugin-libde265 libheif-plugin-dav1d libheif-plugin-x265 libheif-plugin-aomenc libopenjp2-7 \
+        libopenexr-3-1-30 libzip5 libdjvulibre21 libwmflite-0.2-7 libgvc6; \
     apt-get purge -y samba samba-libs smbclient libsmbclient winbind libwbclient0 cifs-utils || true; \
     apt-get upgrade -y; \
     apt-get autoremove -y

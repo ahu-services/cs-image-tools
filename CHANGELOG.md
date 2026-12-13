@@ -3,6 +3,29 @@
 All notable changes to this project are documented here. Earlier releases are
 described in the [GitHub releases](https://github.com/ahu-services/cs-image-tools/releases).
 
+## [1.12.1] - unreleased
+
+### Fixed
+
+- ImageMagick could not read HEIC, AVIF, JPEG 2000, OpenEXR, FlashPix, DjVu, WMF,
+  ORA or DOT files: the coders were built, but their runtime libraries were
+  missing from the final image, so ImageMagick skipped them silently (the
+  version output still listed them as delegates). The final image now installs
+  those libraries (with the AV1 and HEVC encoder plugins, so AVIF and HEIC can
+  also be written) and copies the self-built libfpx. A new test checks that every
+  binary and coder module resolves its libraries, and that JPEG 2000, HEIC and
+  AVIF round-trip.
+
+### Security
+
+- The final image installs runtime libraries instead of `-dev` packages
+  (`liblcms2-dev`, `libxt-dev`, `libopus-dev`, `libdav1d-dev`, `libraqm-dev`,
+  `libfftw3-dev`, `libtool`, `libvpx-dev`, `libx264-dev`, `libx265-dev`,
+  `libssl-dev`, `pkg-config`). The `-dev` packages pulled in headers,
+  `libc6-dev` and `linux-libc-dev`; the kernel headers alone carried about two
+  hundred scanner findings that never apply in a container. Rebuilding also
+  picks up the Debian updates published since 1.12.0 (glibc, OpenSSL, D-Bus).
+
 ## [1.12.0] - unreleased
 
 Without new variables the image runs as before; auto-configuration stays off
