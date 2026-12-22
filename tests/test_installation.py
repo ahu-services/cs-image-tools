@@ -34,7 +34,7 @@ def test_user_corpus_can_execute_commands():
 
 def test_ghostscript_installed_and_version():
     """Test that Ghostscript is installed, executable, and the version is correct."""
-    expected_version = "10.08.0"
+    expected_version = "10.08.1"
     try:
         # Check if 'gs' command is available and get version
         result = subprocess.run(
@@ -65,7 +65,7 @@ def test_ghostscript_installed_and_version():
 
 def test_imagemagick_installed_and_version():
     """Test that ImageMagick is installed, executable, and the version is correct."""
-    expected_version = "7.1.2-36"
+    expected_version = "7.1.2-38"
     expected_features = "Features: Cipher DPC HDRI Modules OpenMP(4.5)"
     expected_delegagtes = "Delegates (built-in): bzlib cairo djvu fftw fontconfig fpx freetype gvc heic jbig jng jp2 jpeg jxl lcms ltdl lzma openexr pangocairo png raqm raw rsvg tiff uhdr webp wmf xml zip zlib zstd"
 
@@ -251,6 +251,22 @@ def test_imagemagick_blocks_msvg_and_mvg(tmp_path):
         assert "security policy" in result.stderr
 
 
+@pytest.mark.parametrize("source", ["text:/proc/version", "text:/sys/x", "png:fd:0"])
+def test_imagemagick_blocks_system_paths(tmp_path, source):
+    """Virtual filesystems and file descriptors are no image sources."""
+    image = tmp_path / "in.png"
+    subprocess.run([MAGICK, "-size", "8x8", "xc:red", str(image)], check=True)
+    with open(image, "rb") as stdin:
+        result = subprocess.run(
+            [MAGICK, source, str(tmp_path / "out.png")],
+            stdin=stdin,
+            capture_output=True,
+            text=True,
+        )
+    assert result.returncode != 0
+    assert "security policy" in result.stderr
+
+
 BLUE = "0,0,255"
 BLUE_PNG_DATA_URI = (
     "data:image/png;base64,"
@@ -316,7 +332,7 @@ def test_imagemagick_external_delegates_run(tmp_path, name, source, output):
 
 def test_exiftool_installed_and_version():
     """Test that ExifTool is installed, executable, and the version is correct."""
-    expected_version = "13.64"
+    expected_version = "13.68"
     try:
         # Check if 'exiftool' command is available and get version
         result = subprocess.run(
@@ -350,6 +366,47 @@ def test_exiftool_installed_and_version():
         pytest.fail("User 'corpus' cannot execute ExifTool.")
     except FileNotFoundError:
         pytest.fail("'exiftool' command not found for user 'corpus'.")
+
+
+def test_exiftool_only_one_copy():
+    """No second, older ExifTool (Debian package) next to the one built here."""
+    modules = [
+        path
+        for root in ("/usr/share", "/usr/lib", "/usr/local")
+        for path in Path(root).rglob("Image/ExifTool.pm")
+    ]
+    assert len(modules) == 1, f"more than one ExifTool: {modules}"
+    assert not Path("/usr/bin/exiftool").exists()
+
+
+def test_exiftool_copies_tags(tmp_path):
+    """Copy tags from one image to another."""
+    source, target = tmp_path / "source.jpg", tmp_path / "target.jpg"
+    for path in (source, target):
+        subprocess.run([MAGICK, "-size", "16x16", "xc:red", str(path)], check=True)
+    exiftool = "/usr/local/bin/exiftool"
+    subprocess.run(
+        [exiftool, "-q", "-overwrite_original", "-Artist=Tester", str(source)],
+        check=True,
+    )
+    subprocess.run(
+        [
+            exiftool,
+            "-q",
+            "-overwrite_original",
+            "-TagsFromFile",
+            str(source),
+            str(target),
+        ],
+        check=True,
+    )
+    result = subprocess.run(
+        [exiftool, "-s3", "-Artist", str(target)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == "Tester"
 
 
 def test_ffmpeg_installed_and_version():

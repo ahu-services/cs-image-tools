@@ -3,6 +3,34 @@
 All notable changes to this project are documented here. Earlier releases are
 described in the [GitHub releases](https://github.com/ahu-services/cs-image-tools/releases).
 
+## [1.12.2] - 2026-12-22
+
+### Security
+
+- ExifTool 13.64 -> 13.68: versions 13.20 to 13.67 run code from the metadata of
+  an image when its tags are copied, CVE-2026-151084. Replace images built with
+  1.12.1 or older.
+- Debian's own ExifTool package (13.25, affected as well and without a Debian
+  fix so far) is no longer installed next to it; a test checks that there is
+  only one copy.
+- ImageMagick 7.1.2-36 -> 7.1.2-38: fixes for endless loops and excessive memory
+  use in several decoders (among them FITS, HDR, VICAR, PICT, MIFF and MPC) and
+  for policy bypasses.
+- `imagemagick-policy.xml`: `/proc`, `/sys` and file descriptors (`fd:`) can no
+  longer be read or written, as in ImageMagick's current `secure` policy.
+- urllib3 2.8.0 -> 2.8.1 (CVE-2026-141412, -141413, -141414, -141415).
+
+### Updated
+
+- Ghostscript 10.08.0 -> 10.08.1. FFmpeg 9.1, pngquant 3.0.3, wkhtmltopdf
+  0.12.6.1-3, requests 2.34.2 and the Debian base image 13.8 are already the
+  latest releases; the base image and its packages are the ones of the build day.
+
+### Changed
+
+- libfpx (1.3.2-1) and libultrahdr (commit of 17 Dec 2026) are pinned. Until now
+  the build took the default branch, and a cached build kept an old copy.
+
 ## [1.12.1] - 2026-12-13
 
 ### Fixed

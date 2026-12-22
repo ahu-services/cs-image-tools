@@ -17,7 +17,7 @@ RUN apt-get install ca-certificates
 
 ### Build Ghostscript
 FROM debian-builder AS ghostscript-builder
-ARG GHOSTSCRIPT_VERSION=10.08.0
+ARG GHOSTSCRIPT_VERSION=10.08.1
 
 # Download and build Ghostscript
 WORKDIR /tmp
@@ -29,8 +29,9 @@ RUN wget https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download
 
 ### Build FPX libs for ImageMagick
 FROM debian-builder AS fpx-builder
+ARG LIBFPX_VERSION=1.3.2-1
 WORKDIR /tmp
-RUN git clone https://github.com/ImageMagick/libfpx.git \
+RUN git clone --depth 1 --branch ${LIBFPX_VERSION} https://github.com/ImageMagick/libfpx.git \
     && cd libfpx \
     && ./configure --prefix=/usr \
     && make -j$(nproc) \
@@ -38,10 +39,13 @@ RUN git clone https://github.com/ImageMagick/libfpx.git \
 
 ### Build Ultra HDR (UHDR) libs for ImageMagick
 FROM debian-builder AS uhdr-builder
+# main of 17 Dec 2026: has bounds checks that the last release (v2.0.2) lacks
+ARG LIBULTRAHDR_COMMIT=e9d95e2d6b3cb13dedf4e1a635420b1a94f461ff
 WORKDIR /tmp
 RUN apt-get update && apt-get install -y cmake ninja-build clang libjpeg-dev \
     && git clone https://github.com/google/libultrahdr.git \
     && cd libultrahdr \
+    && git checkout --detach ${LIBULTRAHDR_COMMIT} \
     && mkdir build && cd build \
     && cmake -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DUHDR_BUILD_TESTS=OFF .. \
     && ninja \
@@ -49,7 +53,7 @@ RUN apt-get update && apt-get install -y cmake ninja-build clang libjpeg-dev \
 
 ### Build ImageMagick
 FROM debian-builder AS im-builder
-ARG IMAGEMAGICK_VERSION=7.1.2-36
+ARG IMAGEMAGICK_VERSION=7.1.2-38
 
 # Download ImageMagick (GitHub release tag; download.imagemagick.org is not reliably reachable)
 WORKDIR /tmp
@@ -95,7 +99,7 @@ RUN wget https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz \
 
 ### Build ExifTool
 FROM debian-builder AS exif-builder
-ARG EXIF_VERSION=13.64
+ARG EXIF_VERSION=13.68
 
 # Download and build ExifTool
 WORKDIR /tmp
@@ -210,12 +214,14 @@ FROM debian:13.8-slim AS final
 # Second line: ImageMagick, FFmpeg, pngquant. Third line: the ImageMagick coders
 # built in im-builder (HEIC/AVIF, JPEG 2000, OpenEXR, ORA, DjVu, WMF, DOT); without
 # them those formats are listed as delegates but cannot be read.
+# perl is for the ExifTool from exif-builder. Debian's own package
+# (libimage-exiftool-perl) stays out: a second, older copy that nothing uses.
 RUN set -eux; \
     apt-get update; \
     apt-get remove -y wpasupplicant; \
     apt-get upgrade -y; \
     apt-get install -y --no-install-recommends \
-        iproute2 wget libimage-exiftool-perl webp librsvg2-bin potrace python3 ca-certificates java-common \
+        iproute2 wget perl webp librsvg2-bin potrace python3 ca-certificates java-common \
         fontconfig libjpeg62-turbo xfonts-75dpi xfonts-base rawtherapee \
         liblcms2-2 libxt6t64 libopus0 libdav1d7 libraqm0 libfftw3-double3 libltdl7 libvpx9 libx264-164 \
         libx265-215 libssl3t64 libjxl0.11 libraw23t64 libjbig0 libgomp1 \
@@ -252,7 +258,7 @@ RUN ldconfig; \
     useradd -d /opt/corpus -u 861 -g 861 -m  corpus; \
     apt-get update; \
     apt-get install -y --no-install-recommends python3-pip; \
-    pip3 install --no-cache-dir --break-system-packages "requests==2.34.2" "urllib3==2.8.0"; \
+    pip3 install --no-cache-dir --break-system-packages "requests==2.34.2" "urllib3==2.8.1"; \
     apt-get purge -y python3-pip; \
     apt-get autoremove -y; \
     if ls /amazon-corretto-*-linux-jdk.deb >/dev/null 2>&1; then \

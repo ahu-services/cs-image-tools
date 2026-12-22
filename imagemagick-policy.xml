@@ -104,6 +104,10 @@
   <policy domain="path" rights="none" pattern="-"/>
   <!-- don't read sensitive paths. -->
   <policy domain="path" rights="none" pattern="/etc/*"/>
+  <policy domain="path" rights="none" pattern="/proc/*"/>
+  <policy domain="path" rights="none" pattern="/sys/*"/>
+  <!-- No access to file descriptors (fd:3). -->
+  <policy domain="path" rights="none" pattern="[Ff][Dd]:*"/>
   <!-- Indirect reads are not permitted. -->
   <policy domain="path" rights="none" pattern="@*"/>
   <!-- These image types are security risks on read, but write is fine -->
